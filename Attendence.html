@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Face Attendance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light dark;
+  --paper:rgb(243,241,236); --panel:transparent; --ink:rgb(27,42,47); --muted:rgb(100,117,122); --line:rgba(128,128,128,0.45);
+  --teal:rgb(37,99,235); --teal-d:rgb(29,78,216); --ok:rgb(22,163,74); --warn:rgb(245,158,11); --bad:rgb(220,38,38);
+}
+@media (prefers-color-scheme:dark){
+  :root{--paper:rgb(18,26,28); --panel:transparent; --ink:rgb(232,239,238); --muted:rgb(143,161,164); --line:rgba(128,128,128,0.45);
+        --teal:rgb(37,99,235); --teal-d:rgb(29,78,216)}
+}
+*{box-sizing:border-box}
+body{margin:0;background:transparent;color:var(--ink);font:15px/1.5 "Instrument Sans",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:18px clamp(16px,4vw,40px);border-bottom:1px solid var(--line)}
+h1{margin:0;font:600 26px "Fraunces",Georgia,serif;letter-spacing:-.01em}
+h2{font-size:15px;margin:26px 0 8px;font-weight:600}
+nav{display:flex;gap:4px;background:transparent;border:1px solid var(--line);padding:4px;border-radius:10px}
+.tab{border:0;background:none;color:var(--muted);padding:8px 14px;border-radius:7px;font:inherit;font-weight:500;cursor:pointer}
+.tab.on{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--teal)}
+main{padding:clamp(16px,3vw,32px) clamp(16px,4vw,40px)}
+.pane{display:none;gap:28px;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);align-items:start}
+.pane.on{display:grid}
+[id="rec"].on{display:block}
+.stage{position:relative;background:transparent;border:1px solid var(--line);border-radius:14px;overflow:hidden;aspect-ratio:4/3}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.camMsg{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);text-align:center;padding:20px}
+.camMsg.hide{display:none}
+.shots{position:absolute;left:10px;bottom:10px;display:flex;gap:6px}
+.shots img{width:54px;height:54px;object-fit:cover;border-radius:8px;border:2px solid rgb(255,255,255)}
+aside{min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;min-height:190px}
+.card.idle{display:grid;place-items:center;text-align:center}
+.status{display:inline-block;font-weight:600;font-size:13px;padding:3px 10px;border-radius:99px;margin-bottom:12px}
+.status.new{background:var(--ok);color:rgb(255,255,255)}
+.status.dup{background:var(--teal);color:rgb(255,255,255)}
+.status.late{background:var(--warn);color:rgb(40,28,4)}
+.status.unk{background:var(--bad);color:rgb(255,255,255)}
+.card .big{font:600 30px/1.15 "Fraunces",Georgia,serif;margin:0 0 14px;overflow-wrap:anywhere}
+dl{margin:0;display:grid;grid-template-columns:90px 1fr;gap:8px 12px}
+dt{color:var(--muted)} dd{margin:0;font-weight:500;overflow-wrap:anywhere}
+.pulse{animation:pop .35s ease-out}
+@keyframes pop{from{transform:scale(.97);opacity:.5}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+.hint{color:var(--muted);margin:8px 0;font-size:14px}
+.log{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.log li{display:flex;justify-content:space-between;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line)}
+.log small{color:var(--muted)}
+.log button{border:0;background:none;color:var(--bad);cursor:pointer;font:inherit}
+.form{display:grid;gap:14px}
+label{display:grid;gap:5px;font-weight:500}
+input,textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:10px 12px;width:100%}
+input:focus,textarea:focus,button:focus-visible,.btn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.row,.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button.primary,.btn,button.ghost{font:inherit;font-weight:600;border-radius:9px;padding:10px 16px;cursor:pointer;text-decoration:none}
+.primary{background:var(--teal);color:rgb(255,255,255);border:0}
+.primary:hover{background:var(--teal-d)}
+.primary:disabled{opacity:.6;cursor:wait}
+.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
+.bar{margin-bottom:16px}.bar input{width:auto}.sum{flex:1;color:var(--muted)}
+.tablewrap{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+table{width:100%;border-collapse:collapse;min-width:680px}
+th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500;font-size:13px}
+tr:last-child td{border-bottom:0}
+.empty{color:var(--muted);text-align:center;padding:30px}
+[id="toast"]{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:var(--paper);padding:11px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:.25s;max-width:90vw}
+[id="toast"].show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:860px){.pane.on{grid-template-columns:1fr}}
+.mode{display:flex;gap:6px;margin-bottom:14px}
+.mode button{flex:1;font:inherit;font-weight:600;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer}
+.mode button.on{background:var(--teal);border-color:var(--teal);color:rgb(255,255,255)}
+.pill{font-weight:600;font-size:13px;padding:2px 9px;border-radius:99px}
+.pill.Inside{background:var(--ok);color:rgb(255,255,255)}
+.pill.Left{background:var(--teal);color:rgb(255,255,255)}
+.pill.Late{background:var(--warn);color:rgb(40,28,4)}
+.inl{display:flex;align-items:center;gap:8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chips button{padding:8px 12px}
+.seg{margin:0}.seg button{padding:9px 14px}
+.csvrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:14px}
+.chk{display:flex;align-items:center;gap:8px;font-weight:500;font-size:14px}.chk input{width:auto}
+.cell{white-space:nowrap;font-size:13px}.cell small{color:var(--muted);display:block}
+.lt{color:var(--warn);font-weight:700}
+.yes{color:var(--ok);font-weight:600}.no{color:var(--bad);font-weight:600}
+[id="pinbox"]{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;z-index:50;padding:16px}
+[id="pinbox"][hidden]{display:none}
+.pincard{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:22px;width:min(340px,100%);display:grid;gap:12px}
+.pincard h2{margin:0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Face Attendance</h1>
+  <nav role="tablist">
+    <button class="tab on" data-tab="take">Take attendance</button>
+    <button class="tab" data-tab="reg">Register student</button>
+    <button class="tab" data-tab="rec">Records</button>
+  </nav>
+</header>
+<main>
+<section id="take" class="pane on">
+  <div class="stage">
+    <video id="cam1" autoplay playsinline muted></video>
+    <canvas id="overlay"></canvas>
+    <div id="camMsg" class="camMsg">Starting camera…</div>
+  </div>
+  <aside>
+    <div class="mode" role="group" aria-label="Mode">
+      <button class="on" data-m="in">⬇ Entry · IN</button>
+      <button data-m="out">⬆ Exit · OUT</button>
+    </div>
+    <div class="csvrow">
+      <label class="chk"><input type="checkbox" id="auto"> Auto-download today's CSV after every scan</label>
+      <a id="todaycsv" class="ghost btn" href="/api/export">Download today's CSV</a>
+    </div>
+    <div id="card" class="card idle">
+      <p class="hint">Stand in front of the camera. Each recognised student is marked present automatically.</p>
+    </div>
+    <h2>Marked this session</h2>
+    <ul id="session" class="log"></ul>
+  </aside>
+</section>
+
+<section id="reg" class="pane">
+  <div class="stage">
+    <video id="cam2" autoplay playsinline muted></video>
+    <div class="shots" id="shots"></div>
+  </div>
+  <aside>
+    <div class="form">
+      <label>Roll number<input id="roll" autocomplete="off"></label>
+      <label>Full name<input id="name" autocomplete="off"></label>
+      <label>Address<textarea id="addr" rows="3"></textarea></label>
+      <div class="row">
+        <button id="snap" class="ghost">Capture photo (<span id="cnt">0</span>/5)</button>
+        <button id="clear" class="ghost">Clear</button>
+      </div>
+      <p class="hint">Capture 3–5 photos: face the camera, then turn slightly left and right.</p>
+      <button id="save" class="primary">Register student</button>
+    </div>
+    <h2>Registered students</h2>
+    <ul id="students" class="log"></ul>
+  </aside>
+</section>
+
+<section id="rec" class="pane">
+  <div class="recwrap">
+    <div class="bar">
+      <label class="inl">From <input type="date" id="from"></label>
+      <label class="inl">To <input type="date" id="to"></label>
+      <div class="chips">
+        <button class="ghost" data-r="0">Today</button><button class="ghost" data-r="2">Last 3 days</button>
+        <button class="ghost" data-r="6">Last 7 days</button><button class="ghost" data-r="m">This month</button>
+      </div>
+    </div>
+    <div class="bar">
+      <div class="mode seg" id="views">
+        <button class="on" data-v="log">Daily log</button><button data-v="sum">Summary</button><button data-v="grid">Day-wise grid</button>
+      </div>
+      <span id="sum" class="sum"></span>
+      <a id="csv" class="primary btn" href="/api/export">Download CSV</a>
+    </div>
+    <div class="tablewrap">
+      <table><thead id="thead"></thead><tbody id="rows"></tbody></table>
+    </div>
+  </div>
+</section>
+</main>
+<div id="pinbox" hidden>
+  <div class="pincard" role="dialog" aria-modal="true" aria-label="Admin PIN">
+    <h2>Admin PIN</h2>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter PIN">
+    <div class="row"><button id="pinok" class="primary">Unlock</button><button id="pinno" class="ghost">Cancel</button></div>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+let stream = null, scanTimer = null, busy = false, shots = [];
+const seen = new Set();
+
+function askPin(){return new Promise(res=>{
+  const box=$('[id=pinbox]'),inp=$('[id=pin]'),ok=$('[id=pinok]'),no=$('[id=pinno]');
+  inp.value='';box.hidden=false;inp.focus();
+  const done=v=>{box.hidden=true;ok.onclick=no.onclick=inp.onkeydown=null;res(v)};
+  ok.onclick=()=>done(inp.value);no.onclick=()=>done(null);
+  inp.onkeydown=e=>{if(e.key==='Enter')done(inp.value);if(e.key==='Escape')done(null)};
+})}
+function toast(msg){const t=$('[id=toast]');t.textContent=msg;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),3200)}
+async function api(url, opt, retry=true){
+  let r; try{r=await fetch(url,opt)}catch{throw new Error('Server se connect nahi hua. Terminal mein python app.py chal raha hai?')}
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401&&retry){
+    const pin=await askPin(); if(pin===null)throw new Error('Admin login cancelled.');
+    await post('/api/login',{pin}); return api(url,opt,false);
+  }
+  if(!r.ok)throw new Error(j.error||'Request failed'); return j;
+}
+const post = (url, body) => api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+
+async function startCam(video){
+  if(!stream){
+    try{stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'}})}
+    catch(e){ $('[id=camMsg]').textContent=(e&&e.name==='NotFoundError')?'Koi camera nahi mila. Webcam check karo ya doosra app band karo.':''; return false }
+  }
+  video.srcObject=stream; await video.play().catch(()=>{});
+  $('[id=camMsg]').classList.add('hide'); return true;
+}
+function frame(video,w=480){
+  const c=document.createElement('canvas'), r=video.videoHeight/video.videoWidth||0.75;
+  c.width=w;c.height=Math.round(w*r);c.getContext('2d').drawImage(video,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg',.85);
+}
+
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tab,.pane').forEach(e=>e.classList.remove('on'));
+  b.classList.add('on'); $('[id='+b.dataset.tab+']').classList.add('on');
+  clearInterval(scanTimer);
+  if(b.dataset.tab==='take'){startCam($('[id=cam1]')).then(ok=>ok&&(scanTimer=setInterval(scan,800)))}
+  if(b.dataset.tab==='reg'){startCam($('[id=cam2]'));loadStudents().catch(e=>toast(e.message))}
+  if(b.dataset.tab==='rec')loadRecords().catch(e=>toast(e.message));
+});
+
+let mode='in'; const streak={};
+document.querySelectorAll('.mode button').forEach(b=>b.onclick=()=>{
+  mode=b.dataset.m; document.querySelectorAll('.mode button').forEach(x=>x.classList.toggle('on',x===b));
+  for(const k in streak)delete streak[k];
+  $('[id=card]').className='card idle'; $('[id=card]').innerHTML=`<p class="hint">${mode==='in'?'Entry mode: scan your face when you ENTER the college.':'Exit mode: scan your face when you LEAVE the college.'}</p>`;
+});
+async function scan(){
+  const v=$('[id=cam1]'); if(busy||!v.videoWidth)return; busy=true;
+  try{
+    const {faces}=await post('/api/recognize',{image:frame(v,640)});
+    draw(faces);
+    const now=new Set();
+    for(const f of faces){
+      if(!f.known)continue; now.add(f.roll); streak[f.roll]=(streak[f.roll]||0)+1;
+      if(streak[f.roll]===2) showCard(await post('/api/mark',{roll:f.roll,mode}));
+    }
+    for(const k in streak) if(!now.has(k))delete streak[k];
+    if(faces.length&&!now.size&&!Object.keys(streak).length){$('[id=card]').className='card pulse';
+      $('[id=card]').innerHTML='<span class="status unk">Not recognised</span><p class="big">Unknown face</p><p class="hint">Not registered, or face not clear. Look straight at the camera.</p>'}
+  }catch(e){toast(e.message)}finally{busy=false}
+}
+function draw(faces){
+  const c=$('[id=overlay]'),v=$('[id=cam1]');c.width=c.clientWidth;c.height=c.clientHeight;
+  const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);
+  const vr=v.videoWidth/v.videoHeight, cr=c.width/c.height;
+  let dw=c.width,dh=c.height,ox=0,oy=0;
+  if(vr>cr){dw=c.height*vr;ox=(c.width-dw)/2}else{dh=c.width/vr;oy=(c.height-dh)/2}
+  faces.forEach(f=>{
+    const [x,y,w,h]=f.box, X=ox+x*dw, Y=oy+y*dh, W=w*dw, H=h*dh, col=f.known?'rgb(22,163,74)':'rgb(220,38,38)';
+    ctx.lineWidth=3;ctx.strokeStyle=col;ctx.strokeRect(X,Y,W,H);
+    const label=f.known?f.name:'Unknown';ctx.font='600 15px sans-serif';
+    const tw=ctx.measureText(label).width+14;ctx.fillStyle=col;ctx.fillRect(X,Y-26,tw,26);
+    ctx.fillStyle='rgb(255,255,255)';ctx.fillText(label,X+7,Y-8);
+  });
+}
+const MSG={in_ok:['new','Checked IN'],in_dup:['dup','Already checked in today'],out_ok:['new','Checked OUT'],
+  out_dup:['dup','Already checked out'],out_noin:['unk','No IN record today. Scan at entry first']};
+function showCard(r){
+  let [cls,text]=MSG[r.code]; if(r.code==='in_ok'&&r.late){cls='late';text+=' · Late'}
+  $('[id=card]').className='card pulse';
+  $('[id=card]').innerHTML=`<span class="status ${cls}">${text}</span><p class="big">${esc(r.name)}</p>
+    <dl><dt>Roll no.</dt><dd>${esc(r.roll)}</dd><dt>Address</dt><dd>${esc(r.address)}</dd>
+    <dt>IN</dt><dd>${esc(r.in_time||'-')}</dd><dt>OUT</dt><dd>${esc(r.out_time||'-')}</dd>
+    ${r.duration?`<dt>Time inside</dt><dd>${esc(r.duration)}</dd>`:''}</dl>`;
+  if(r.code==='in_ok'||r.code==='out_ok'){
+    $('[id=session]').insertAdjacentHTML('afterbegin',`<li><span>${esc(r.name)} <small>roll ${esc(r.roll)} · ${r.code==='in_ok'?'IN':'OUT'}</small></span><small>${esc(r.code==='in_ok'?r.in_time:r.out_time)}</small></li>`);
+    toast(`${r.name}: ${r.code==='in_ok'?'checked IN':'checked OUT'}`);
+    refreshTodayLink(); autoDownload();
+  }
+}
+
+function renderShots(){$('[id=shots]').innerHTML=shots.map(s=>`<img src="${s}" alt="">`).join('');$('[id=cnt]').textContent=shots.length}
+$('[id=snap]').onclick=()=>{const v=$('[id=cam2]');if(!v.videoWidth)return toast('Camera is not ready.');if(shots.length>=5)return toast('5 photos is enough.');shots.push(frame(v,640));renderShots()};
+$('[id=clear]').onclick=()=>{shots=[];renderShots()};
+$('[id=save]').onclick=async()=>{
+  const b=$('[id=save]'),body={roll:$('[id=roll]').value,name:$('[id=name]').value,address:$('[id=addr]').value,images:shots};
+  if(!body.roll.trim()||!body.name.trim()||!body.address.trim())return toast('Fill in roll number, name and address.');
+  if(shots.length<2)return toast('Capture at least 2 photos.');
+  b.disabled=true;b.textContent='Registering…';
+  try{const r=await post('/api/register',body);toast(r.message);
+    ['[id=roll]','[id=name]','[id=addr]'].forEach(s=>$(s).value='');shots=[];renderShots();loadStudents()}
+  catch(e){toast(e.message)}finally{b.disabled=false;b.textContent='Register student'}
+};
+async function loadStudents(){
+  const list=await api('/api/students');
+  $('[id=students]').innerHTML=list.length?list.map(s=>`<li><span>${esc(s.name)} <small>roll ${esc(s.roll)}</small></span><button data-r="${esc(s.roll)}">Remove</button></li>`).join(''):'<li><small>No students yet.</small></li>';
+  document.querySelectorAll('[id=students] button').forEach(b=>b.onclick=async()=>{
+    if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Sure? Click again';setTimeout(()=>{b.dataset.sure='';b.textContent='Remove'},3000);return}
+    try{await api('/api/students/'+encodeURIComponent(b.dataset.r),{method:'DELETE'});loadStudents()}catch(e){toast(e.message)}});
+}
+
+let view='log', rep=null;
+const iso=d=>d.toLocaleDateString('en-CA');
+const today=()=>iso(new Date());
+{const t=new Date(),f=new Date();f.setDate(t.getDate()-6);$('[id=from]').value=iso(f);$('[id=to]').value=iso(t)}
+function setRange(k){const t=new Date(),f=new Date();
+  if(k==='m')f.setDate(1);else f.setDate(t.getDate()-Number(k));
+  $('[id=from]').value=iso(f);$('[id=to]').value=iso(t);loadRecords()}
+document.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>setRange(b.dataset.r));
+$('[id=from]').onchange=$('[id=to]').onchange=loadRecords;
+document.querySelectorAll('[id=views] button').forEach(b=>b.onclick=()=>{
+  view=b.dataset.v;document.querySelectorAll('[id=views] button').forEach(x=>x.classList.toggle('on',x===b));render()});
+async function loadRecords(){rep=await api(`/api/report?from=${$('[id=from]').value}&to=${$('[id=to]').value}`);render()}
+const short=d=>d.slice(8)+'/'+d.slice(5,7);
+function render(){
+  if(!rep)return;
+  const T=$('[id=thead]'),B=$('[id=rows]'),n=rep.students.length,kind={log:'detail',sum:'summary',grid:'grid'}[view];
+  $('[id=sum]').textContent=`${rep.days.length} college day(s) · ${n} student(s)`;
+  $('[id=csv]').href=`/api/export?type=${kind}&from=${rep.start}&to=${rep.end}`;
+  const empty=(c,m)=>`<tr><td colspan="${c}" class="empty">${m}</td></tr>`;
+  if(view==='log'){
+    T.innerHTML='<tr><th>Date</th><th>Roll no.</th><th>Name</th><th>Address</th><th>In</th><th>Out</th><th>Time inside</th><th>Status</th><th>Arrival</th></tr>';
+    B.innerHTML=rep.log.length?rep.log.map(x=>`<tr><td>${esc(x.day)}</td><td>${esc(x.roll)}</td><td>${esc(x.name)}</td><td>${esc(x.address)}</td><td>${esc(x.in_time)}</td><td>${esc(x.out_time||'-')}</td><td>${esc(x.duration||'-')}</td><td><span class="pill ${x.status}">${x.status}</span></td><td>${x.late?'<span class="pill Late">Late</span>':'On time'}</td></tr>`).join(''):empty(9,'No attendance in this date range.');
+  }else if(view==='sum'){
+    T.innerHTML='<tr><th>Roll no.</th><th>Name</th><th>Address</th><th>Present</th><th>Absent</th><th>Attendance</th><th>Total time inside</th><th>Missing OUT</th><th>Late days</th></tr>';
+    B.innerHTML=n?rep.students.map(s=>`<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td>${esc(s.address)}</td><td class="yes">${s.present}</td><td class="${s.days-s.present?'no':''}">${s.days-s.present}</td><td><b>${s.percent}%</b></td><td>${esc(s.total_time)}</td><td>${s.no_exit||'-'}</td><td class="${s.late_days?'lt':''}">${s.late_days||'-'}</td></tr>`).join(''):empty(9,'No students registered.');
+  }else{
+    T.innerHTML='<tr><th>Roll no.</th><th>Name</th>'+rep.days.map(d=>`<th>${short(d)}</th>`).join('')+'<th>Present</th><th>%</th></tr>';
+    B.innerHTML=n&&rep.days.length?rep.students.map(s=>`<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td>`+rep.days.map(d=>{const r=s.records[d];
+      return r?`<td class="cell"><span class="${r.late?'lt':'yes'}">✓</span><small>${esc(r.in)} – ${esc(r.out||'no exit')}${r.late?' · late':''}</small></td>`:'<td class="cell"><span class="no">✗</span></td>'}).join('')+`<td>${s.present}/${s.days}</td><td><b>${s.percent}%</b></td></tr>`).join(''):empty(4,'No attendance in this date range.');
+  }
+}
+
+const todayUrl=()=>`/api/export?type=detail&from=${today()}&to=${today()}`;
+function refreshTodayLink(){$('[id=todaycsv]').href=todayUrl()}
+$('[id=todaycsv]').onclick=async e=>{e.preventDefault();try{await api('/api/auth');location.href=todayUrl()}catch(err){toast(err.message)}};
+$('[id=auto]').onchange=async e=>{if(e.target.checked){try{await api('/api/auth')}catch(err){e.target.checked=false;toast(err.message)}}};
+function autoDownload(){if(!$('[id=auto]').checked)return;const a=document.createElement('a');a.href=todayUrl();a.download='';document.body.appendChild(a);a.click();a.remove()}
+refreshTodayLink();
+
+startCam($('[id=cam1]')).then(ok=>ok&&(scanTimer=setInterval(scan,800)));
+</script>
+</body>
+</html>
