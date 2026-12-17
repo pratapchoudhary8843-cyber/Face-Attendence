@@ -208,7 +208,7 @@ const post = (url, body) => api(url,{method:'POST',headers:{'Content-Type':'appl
 async function startCam(video){
   if(!stream){
     try{stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'}})}
-    catch(e){ $('[id=camMsg]').textContent=(e&&e.name==='NotFoundError')?'Koi camera nahi mila. Webcam check karo ya doosra app band karo.':''; return false }
+    catch(e){ $('[id=camMsg]').textContent=(e&&e.name==='NotFoundError')?'.':''; return false }
   }
   video.srcObject=stream; await video.play().catch(()=>{});
   $('[id=camMsg]').classList.add('hide'); return true;
