@@ -195,7 +195,7 @@ function askPin(){return new Promise(res=>{
 })}
 function toast(msg){const t=$('[id=toast]');t.textContent=msg;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),3200)}
 async function api(url, opt, retry=true){
-  let r; try{r=await fetch(url,opt)}catch{throw new Error('Server se connect nahi hua. Terminal mein python app.py chal raha hai?')}
+  let r; try{r=await fetch(url,opt)}catch{throw new Error('?')}
   const j=await r.json().catch(()=>({}));
   if(r.status===401&&retry){
     const pin=await askPin(); if(pin===null)throw new Error('Admin login cancelled.');
